@@ -45,5 +45,32 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+
+	    <!-- Add these keys for Google OAuth -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+ 			<key>CFBundleURLSchemes</key>
+        <array>
+            <string>https</string>
+        </array>
+        <key>CFBundleURLName</key>
+        <string>qivmrnkhzkicownsgsiu.supabase.co</string>
+        </dict>
+    </array>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>googleusercontent</string>
+        <string>https</string>
+    </array>
+
+	    <!-- Add these keys for Camera Permissions -->
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs access to camera to take photos for your profile</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>This app needs access to photo library to select photos for your profile</string>
+
 </dict>
 </plist>
