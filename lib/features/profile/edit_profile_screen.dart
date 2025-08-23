@@ -1,4 +1,7 @@
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:couples_social_app/models/couple_profile.dart';
 import 'package:couples_social_app/services/profile_service.dart';
 import 'package:couples_social_app/theme/app_colors.dart';
@@ -6,7 +9,7 @@ import 'package:couples_social_app/widgets/custom_button.dart';
 import 'package:couples_social_app/widgets/custom_text_field.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:confetti/confetti.dart';
-import 'dart:io';
+import 'package:universal_io/io.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final CoupleProfile? profile;
@@ -63,57 +66,78 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-
-// Update the _pickImage method
-Future<void> _pickImage() async {
-  final picker = ImagePicker();
-  final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-  
-  if (pickedFile != null) {
-    setState(() {
-      _isLoading = true;
-    });
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
     
-    try {
-      // Convert XFile to File
-      final file = File(pickedFile.path);
-      final fileName = pickedFile.name; // Use the name from XFile
-      final publicUrl = await _profileService.uploadProfilePhoto(
-        file, // Pass the File object instead of path
-        fileName,
-      );
+    if (pickedFile != null) {
+      setState(() {
+        _isLoading = true;
+      });
       
-      if (publicUrl != null) {
-        setState(() {
-          _profilePhotos.add(publicUrl);
-          _isLoading = false;
-        });
-      } else {
+      try {
+        String fileName;
+        dynamic file;
+        
+        if (kIsWeb) {
+          // For web, use XFile directly
+          fileName = pickedFile.name;
+          file = pickedFile; // Pass XFile directly for web
+        } else {
+          // For mobile, convert to File
+          file = File(pickedFile.path);
+          fileName = pickedFile.name;
+        }
+        
+        // Generate a unique file name to avoid conflicts
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final fileExtension = fileName.split('.').last;
+        final uniqueFileName = '${timestamp}_profile.$fileExtension';
+        
+        final publicUrl = await _profileService.uploadProfilePhoto(
+          file,
+          uniqueFileName,
+        );
+        
+        if (publicUrl != null) {
+          setState(() {
+            _profilePhotos.add(publicUrl);
+            _isLoading = false;
+          });
+          
+          // Show success message
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Photo uploaded successfully!'),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        } else {
+          setState(() {
+            _isLoading = false;
+          });
+          
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to upload image'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+      } catch (e) {
         setState(() {
           _isLoading = false;
         });
         
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to upload image'),
+          SnackBar(
+            content: Text('Error uploading image: ${e.toString()}'),
             backgroundColor: AppColors.error,
           ),
         );
       }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error uploading image: ${e.toString()}'),
-          backgroundColor: AppColors.error,
-        ),
-      );
     }
   }
-}
 
   void _toggleHobby(String hobby) {
     setState(() {
@@ -153,7 +177,7 @@ Future<void> _pickImage() async {
       
       if (success) {
         // Update profile photos if changed
-        if (_profilePhotos != widget.profile!.profilePhotos) {
+        if (_profilePhotos.isNotEmpty) {
           await _profileService.updateProfilePhotos(
             widget.profile!.id,
             _profilePhotos,
@@ -268,9 +292,39 @@ Future<void> _pickImage() async {
                                 margin: const EdgeInsets.only(right: 8),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(12),
-                                  image: DecorationImage(
-                                    image: NetworkImage(_profilePhotos[index]),
+                                  color: AppColors.surface,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(
+                                    _profilePhotos[index],
                                     fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Container(
+                                        width: 100,
+                                        height: 100,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.surface,
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: const Icon(
+                                          Icons.broken_image,
+                                          color: AppColors.deepSand,
+                                          size: 40,
+                                        ),
+                                      );
+                                    },
+                                    loadingBuilder: (context, child, loadingProgress) {
+                                      if (loadingProgress == null) return child;
+                                      return Center(
+                                        child: CircularProgressIndicator(
+                                          value: loadingProgress.expectedTotalBytes != null
+                                              ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                              : null,
+                                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
@@ -433,4 +487,4 @@ Future<void> _pickImage() async {
             ),
     );
   }
-}
+} 
