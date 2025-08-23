@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:couples_social_app/theme/app_colors.dart';
 import 'package:couples_social_app/services/supabase_service.dart';
 import 'package:couples_social_app/features/discovery/discovery_screen.dart';
-import 'package:couples_social_app/features/profile/profile_screen.dart';
 import 'package:couples_social_app/features/events/events_screen.dart';
+import 'package:couples_social_app/features/profile/profile_screen.dart';
+import 'package:couples_social_app/features/chat/chat_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<Widget> _tabs = [
     const DiscoveryScreen(),
     const EventsScreen(),
+    const ChatListScreen(),
     const ProfileScreen(),
   ];
 
@@ -45,6 +47,10 @@ class _HomeScreenState extends State<HomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.event),
             label: 'Events',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.chat),
+            label: 'Messages',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person),

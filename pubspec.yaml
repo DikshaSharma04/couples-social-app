@@ -31,11 +31,13 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_dotenv: ^5.1.0
-  supabase_flutter: ^2.0.0 # Added for Supabase integration
+  supabase_flutter: ^2.0.0
   confetti: ^0.7.0
   swipe_cards: ^1.0.0
   cupertino_icons: ^1.0.2
   image_picker: ^1.0.4
+  universal_io: ^2.0.4
+  intl: ^0.18.0
 
 dev_dependencies:
   flutter_test:

@@ -1,8 +1,10 @@
 import 'package:couples_social_app/models/couple_profile.dart';
 import 'package:couples_social_app/services/supabase_service.dart';
+import 'package:couples_social_app/services/notification_service.dart';
 
 class DiscoveryService {
   final SupabaseService _supabaseService = SupabaseService();
+  final NotificationService _notificationService = NotificationService();
 
   // Fetch couples for discovery based on preferences
   Future<List<CoupleProfile>> fetchCouplesForDiscovery({
@@ -76,37 +78,54 @@ class DiscoveryService {
     }
   }
 
-  // Check if there's a mutual like (match)
-  Future<bool> _checkForMatch(String likedProfileId) async {
-    try {
-      final response = await _supabaseService.supabase
-          .from('swipes')
-          .select()
-          .eq('swiper_id', likedProfileId)
-          .eq('swiped_id', _supabaseService.currentUser!.id)
-          .eq('is_like', true)
-          .maybeSingle();
+// Check if there's a mutual like (match)
+Future<bool> _checkForMatch(String likedProfileId) async {
+  try {
+    final response = await _supabaseService.supabase
+        .from('swipes')
+        .select()
+        .eq('swiper_id', likedProfileId)
+        .eq('swiped_id', _supabaseService.currentUser!.id)
+        .eq('is_like', true)
+        .maybeSingle();
+    
+    if (response != null) {
+      // It's a match! Create a match record
+      await _supabaseService.supabase
+          .from('matches')
+          .insert({
+            'couple_a_id': _supabaseService.currentUser!.id,
+            'couple_b_id': likedProfileId,
+            'match_status': 'accepted',
+            'created_at': DateTime.now().toIso8601String(),
+          });
       
-      if (response != null) {
-        // It's a match! Create a match record
-        await _supabaseService.supabase
-            .from('matches')
-            .insert({
-              'couple_a_id': _supabaseService.currentUser!.id,
-              'couple_b_id': likedProfileId,
-              'match_status': 'accepted',
-              'created_at': DateTime.now().toIso8601String(),
-            });
+      // Get both profiles
+      final userProfile = await _supabaseService.getUserProfile(_supabaseService.currentUser!.id);
+      final likedProfile = await _supabaseService.getUserProfile(likedProfileId);
+      
+      if (userProfile != null && likedProfile != null) {
+        // Send notifications to both users
+        await _notificationService.sendMatchNotification(
+          userId: _supabaseService.currentUser!.id,
+          matchedUserName: likedProfile.names,
+        );
         
-        return true;
+        await _notificationService.sendMatchNotification(
+          userId: likedProfileId,
+          matchedUserName: userProfile.names,
+        );
       }
       
-      return false;
-    } catch (e) {
-      print('Error checking for match: $e');
-      return false;
+      return true;
     }
+    
+    return false;
+  } catch (e) {
+    print('Error checking for match: $e');
+    return false;
   }
+}
 
   // Get user's discovery preferences
   Future<Map<String, dynamic>> getDiscoveryPreferences() async {

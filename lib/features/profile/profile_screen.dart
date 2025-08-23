@@ -5,6 +5,10 @@ import 'package:couples_social_app/services/profile_service.dart';
 import 'package:couples_social_app/models/couple_profile.dart';
 import 'package:couples_social_app/widgets/custom_button.dart';
 import 'package:couples_social_app/features/profile/edit_profile_screen.dart';
+import 'package:couples_social_app/features/notifications/notification_settings_screen.dart';
+import 'package:couples_social_app/features/notifications/notification_center_screen.dart';
+import 'package:couples_social_app/features/moderation/blocked_users_screen.dart';
+import 'package:couples_social_app/features/moderation/community_guidelines_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -141,29 +145,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           // Profile photos
                           if (_profile!.profilePhotos.isNotEmpty)
-                            SizedBox(
+                            Container(
+                              width: 200,
                               height: 200,
-                              child: PageView.builder(
-                                itemCount: _profile!.profilePhotos.length,
-                                itemBuilder: (context, index) {
-                                  return ClipRRect(
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: Image.network(
-                                      _profile!.profilePhotos[index],
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (context, error, stackTrace) {
-                                        return Container(
-                                          color: AppColors.surface,
-                                          child: const Icon(
-                                            Icons.person,
-                                            size: 100,
-                                            color: AppColors.primary,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  );
-                                },
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                color: AppColors.surface,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image.network(
+                                  _profile!.profilePhotos.first,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      width: 200,
+                                      height: 200,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surface,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: const Icon(
+                                        Icons.person,
+                                        size: 100,
+                                        color: AppColors.primary,
+                                      ),
+                                    );
+                                  },
+                                  loadingBuilder: (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return Center(
+                                      child: CircularProgressIndicator(
+                                        value: loadingProgress.expectedTotalBytes != null
+                                            ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                            : null,
+                                        valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             )
                           else
@@ -180,6 +200,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 size: 60,
                               ),
                             ),
+                          
+                          // Additional photos in a horizontal list if there are more than one
+                          if (_profile!.profilePhotos.length > 1) ...[
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              height: 80,
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: _profile!.profilePhotos.length - 1,
+                                itemBuilder: (context, index) {
+                                  // Skip the first photo since it's already displayed as main
+                                  final photoIndex = index + 1;
+                                  return Container(
+                                    width: 80,
+                                    height: 80,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      color: AppColors.surface,
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.network(
+                                        _profile!.profilePhotos[photoIndex],
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (context, error, stackTrace) {
+                                          return Container(
+                                            width: 80,
+                                            height: 80,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.surface,
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: const Icon(
+                                              Icons.broken_image,
+                                              color: AppColors.deepSand,
+                                              size: 30,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                          
                           const SizedBox(height: 16),
                           Text(
                             _profile!.names,
@@ -331,12 +399,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 32),
                       
-                      // Edit profile button
-                      CustomButton(
-                        text: 'Edit Profile',
-                        onPressed: _navigateToEditProfile,
+                      // Profile options
+                      _ProfileOption(
+                        icon: Icons.edit,
+                        title: 'Edit Profile',
+                        onTap: _navigateToEditProfile,
                       ),
                       const SizedBox(height: 16),
+                      _ProfileOption(
+                        icon: Icons.verified_user,
+                        title: 'Get Verified',
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Verification feature coming soon!'),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileOption(
+                        icon: Icons.notifications,
+                        title: 'Notification Settings',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const NotificationSettingsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileOption(
+                        icon: Icons.notifications_active,
+                        title: 'Notification Center',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const NotificationCenterScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileOption(
+                        icon: Icons.lock,
+                        title: 'Privacy Settings',
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Privacy settings coming soon!'),
+                            ),
+                          );
+                        },
+                      ),
+                      // Add these options to the profile options list
+                      const SizedBox(height: 16),
+                      _ProfileOption(
+                        icon: Icons.block,
+                        title: 'Blocked Users',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const BlockedUsersScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileOption(
+                        icon: Icons.gavel,
+                        title: 'Community Guidelines',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const CommunityGuidelinesScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 32),
                       
                       // Sign out button
                       CustomButton(
@@ -347,6 +493,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ],
                   ),
                 ),
+    );
+  }
+}
+
+class _ProfileOption extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  const _ProfileOption({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                icon,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right,
+              color: AppColors.deepSand,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

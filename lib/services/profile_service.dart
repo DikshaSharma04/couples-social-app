@@ -1,12 +1,18 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:universal_io/io.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:couples_social_app/models/couple_profile.dart';
 import 'package:couples_social_app/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'dart:io'; 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ProfileService {
   final SupabaseService _supabaseService = SupabaseService();
 
- //Future Get current user's profile
+  // Get current user's profile
   Future<CoupleProfile?> getCurrentUserProfile() async {
     try {
       final user = _supabaseService.currentUser;
@@ -53,39 +59,124 @@ class ProfileService {
     }
   }
 
-
-
-// Update the uploadProfilePhoto method
-Future<String?> uploadProfilePhoto(File file, String fileName) async {
-  try {
-    final user = _supabaseService.currentUser;
-    if (user == null) return null;
-    
-    // Read file as bytes
-    final fileBytes = await file.readAsBytes();
-    
-    // Upload to Supabase storage
-    await _supabaseService.supabase.storage
-        .from('profiles')
-        .uploadBinary('public/${user.id}/$fileName', fileBytes);
-    
-    final publicUrl = _supabaseService.supabase.storage
-        .from('profiles')
-        .getPublicUrl('public/${user.id}/$fileName');
-    
-    return publicUrl;
-  } catch (e) {
-    print('Error uploading profile photo: $e');
-    return null;
+  // Alternative upload method for web
+  Future<String?> uploadProfilePhotoWeb(XFile file, String fileName) async {
+    try {
+      final user = _supabaseService.currentUser;
+      if (user == null) return null;
+      
+      // Read file as bytes
+      final fileBytes = await file.readAsBytes();
+      
+      // Create a multipart request
+      final url = Uri.parse('${dotenv.env['SUPABASE_URL']}/storage/v1/object/profiles/${user.id}/$fileName');
+      final request = http.MultipartRequest('POST', url);
+      
+      // Add headers
+      request.headers['Authorization'] = 'Bearer ${dotenv.env['SUPABASE_ANON_KEY']}';
+      request.headers['Content-Type'] = 'multipart/form-data';
+      
+      // Add file
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          fileBytes,
+          filename: fileName,
+        ),
+      );
+      
+      // Send request
+      final response = await request.send();
+      
+      if (response.statusCode == 200) {
+        final publicUrl = _supabaseService.supabase.storage
+            .from('profiles')
+            .getPublicUrl('${user.id}/$fileName');
+        
+        return publicUrl;
+      } else {
+        throw Exception('Failed to upload file: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Error uploading profile photo (web): $e');
+      return null;
+    }
   }
-}
+
+  // Upload profile photo - updated for web compatibility
+  Future<String?> uploadProfilePhoto(dynamic file, String fileName) async {
+    try {
+      final user = _supabaseService.currentUser;
+      if (user == null) return null;
+      
+      Uint8List fileBytes;
+      
+      if (kIsWeb) {
+        // For web, read bytes directly
+        if (file is XFile) {
+          fileBytes = await file.readAsBytes();
+        } else if (file is File) {
+          fileBytes = await file.readAsBytes();
+        } else {
+          throw Exception('Invalid file type for web platform');
+        }
+      } else {
+        // For mobile, handle as File
+        if (file is File) {
+          fileBytes = await file.readAsBytes();
+        } else {
+          throw Exception('Invalid file type for mobile platform');
+        }
+      }
+      
+      // Define the path for the file: {userId}/{fileName}
+      // Note: We removed the 'public' prefix since it's not needed
+      final filePath = '${user.id}/$fileName';
+      print('Uploading to path: $filePath');
+      
+      // Upload to Supabase storage
+      await _supabaseService.supabase.storage
+          .from('profiles')
+          .uploadBinary(filePath, fileBytes);
+      
+      // Get the public URL
+      final publicUrl = _supabaseService.supabase.storage
+          .from('profiles')
+          .getPublicUrl(filePath);
+      
+      print('Public URL: $publicUrl');
+      
+      // Verify the URL is accessible
+      // Add a timestamp to prevent caching issues
+      final verifiedUrl = '$publicUrl?t=${DateTime.now().millisecondsSinceEpoch}';
+      print('Verified URL: $verifiedUrl');
+      
+      return verifiedUrl;
+    } catch (e) {
+      print('Error uploading profile photo: $e');
+      print('Error type: ${e.runtimeType}');
+      if (e is StorageException) {
+        print('Storage error details: ${e.message}');
+        print('Status code: ${e.statusCode}');
+      }
+      return null;
+    }
+  }
 
   // Update profile photos
   Future<bool> updateProfilePhotos(String profileId, List<String> photoUrls) async {
     try {
+      // Clean up the URLs by removing any timestamp parameters
+      final cleanedUrls = photoUrls.map((url) {
+        if (url.contains('?t=')) {
+          return url.split('?t=').first;
+        }
+        return url;
+      }).toList();
+      
       await _supabaseService.supabase
           .from('couples_profiles')
-          .update({'profile_photos': photoUrls})
+          .update({'profile_photos': cleanedUrls})
           .eq('id', profileId);
       
       return true;

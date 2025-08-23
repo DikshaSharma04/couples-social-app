@@ -7,6 +7,10 @@ import 'package:couples_social_app/widgets/confetti_wrapper.dart';
 import 'package:swipe_cards/swipe_cards.dart';
 import 'package:confetti/confetti.dart';
 import 'package:couples_social_app/features/discovery/discovery_preferences_screen.dart';
+import 'package:couples_social_app/services/chat_service.dart';
+import 'package:couples_social_app/features/chat/chat_screen.dart';
+import 'package:couples_social_app/features/profile/view_profile_screen.dart';
+
 
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen({super.key});
@@ -246,177 +250,197 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 }
 
+
+// Update the ProfileCard widget to be tappable
 class ProfileCard extends StatelessWidget {
   final CoupleProfile profile;
+  final VoidCallback? onLike;
+  final VoidCallback? onNope;
 
-  const ProfileCard({super.key, required this.profile});
+  const ProfileCard({
+    super.key,
+    required this.profile,
+    this.onLike,
+    this.onNope,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ViewProfileScreen(profile: profile),
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          children: [
-            // Profile images
-            SizedBox(
-              height: double.infinity,
-              child: profile.profilePhotos.isNotEmpty
-                  ? PageView.builder(
-                      itemCount: profile.profilePhotos.length,
-                      itemBuilder: (context, index) {
-                        return Image.network(
-                          profile.profilePhotos[index],
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: AppColors.surface,
-                              child: const Icon(
-                                Icons.person,
-                                size: 100,
-                                color: AppColors.primary,
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    )
-                  : Container(
-                      color: AppColors.surface,
-                      child: const Icon(
-                        Icons.person,
-                        size: 100,
-                        color: AppColors.primary,
-                      ),
-                    ),
+        );
+      },
+      child: Container(
+        // Rest of the ProfileCard widget remains the same
+        margin: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
             ),
-            // Gradient overlay
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.transparent,
-                      Colors.black.withOpacity(0.7),
-                    ],
-                    stops: const [0.4, 0.6, 1.0],
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
+            children: [
+              // Profile images
+              SizedBox(
+                height: double.infinity,
+                child: profile.profilePhotos.isNotEmpty
+                    ? PageView.builder(
+                        itemCount: profile.profilePhotos.length,
+                        itemBuilder: (context, index) {
+                          return Image.network(
+                            profile.profilePhotos[index],
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: AppColors.surface,
+                                child: const Icon(
+                                  Icons.person,
+                                  size: 100,
+                                  color: AppColors.primary,
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      )
+                    : Container(
+                        color: AppColors.surface,
+                        child: const Icon(
+                          Icons.person,
+                          size: 100,
+                          color: AppColors.primary,
+                        ),
+                      ),
+              ),
+              // Gradient overlay
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.transparent,
+                        Colors.black.withOpacity(0.7),
+                      ],
+                      stops: const [0.4, 0.6, 1.0],
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Profile info
-            Positioned(
-              bottom: 20,
-              left: 20,
-              right: 20,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          profile.names,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      if (profile.verified)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.datePalmGreen,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.verified,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Verified',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '@${profile.displayName}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    profile.bio,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-                  if (profile.hobbies.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: profile.hobbies.take(3).map((hobby) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.3),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+              // Profile info
+              Positioned(
+                bottom: 20,
+                left: 20,
+                right: 20,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
                           child: Text(
-                            hobby,
+                            profile.names,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 12,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        );
-                      }).toList(),
+                        ),
+                        if (profile.verified)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.datePalmGreen,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.verified,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Verified',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      '@${profile.displayName}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      profile.bio,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    if (profile.hobbies.isNotEmpty)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: profile.hobbies.take(3).map((hobby) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.3),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              hobby,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -515,14 +539,38 @@ class MatchDialog extends StatelessWidget {
                 Expanded(
                   child: CustomButton(
                     text: 'Send Message',
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.of(context).pop();
-                      // Navigate to chat
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Chat feature coming soon!'),
-                        ),
-                      );
+                      
+                      // Create chat room
+                      final chatService = ChatService();
+                      final user = profile.id;
+                      
+                      if (user != null) {
+                        final chatRoom = await chatService.createMatchChatRoom(
+                          coupleAId: user,
+                          coupleBId: profile.id,
+                        );
+                        
+                        if (chatRoom != null) {
+                          // Navigate to chat screen
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ChatScreen(
+                                chatRoom: chatRoom,
+                              ),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Failed to create chat room'),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                        }
+                      }
                     },
                   ),
                 ),
